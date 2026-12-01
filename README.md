@@ -6,6 +6,8 @@ Akış, Chrome ve Opera indirmelerini Windows’ta kalıcı bir kuyruğa alır. 
 
 Windows 10 ve üzeri x64 sistemlerde çalışır. Arayüz Türkçedir. Chrome ve Opera aynı eklentiyi kullanır.
 
+![Performans temasında iki bekleyen ve bir tamamlanmış örnek indirme](docs/performans.png)
+
 ## İlk kurulum
 
 1. **Akis-Setup.exe** dosyasını çalıştırın. Kurulum, uygulamayı Windows hesabınıza yükler ve oturum açtığınızda arka planda başlatır.
