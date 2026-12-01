@@ -1,0 +1,4 @@
+*.exe
+/installer/build/
+/assets/
+/tasarimlar/

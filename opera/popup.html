@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Akış</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><div class="brand"><img src="icons/48.png" alt="">Akış</div><span id="connection" role="status">Bağlanıyor…</span></header>
+  <label class="capture"><span>Tarayıcı indirmelerini yakala</span><input id="capture" type="checkbox" role="switch"></label>
+  <label class="capture" id="site-row" hidden><span>Bu sitedeki indirmeleri tarayıcıya bırak</span><input id="site-exclude" type="checkbox"></label>
+  <main>
+    <div class="heading"><h1>Sayfadaki videolar</h1><button id="refresh">Yenile</button></div>
+    <label id="quality-field" hidden>Video kalitesi <select id="quality"></select></label>
+    <small id="quality-status" role="status"></small>
+    <button id="full-video" hidden>Videonun tamamını indir</button>
+    <section id="player" hidden><p id="player-status" role="status"></p><button id="record"></button></section>
+    <ul id="list"></ul>
+    <p id="empty" role="status">Sayfa taranıyor…</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

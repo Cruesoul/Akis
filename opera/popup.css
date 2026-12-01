@@ -1,0 +1,33 @@
+* { box-sizing: border-box; }
+body { width: 370px; margin: 0; color: #203641; background: #f6f8f8; font: 14px/1.5 "Segoe UI", sans-serif; }
+header, .heading, .capture, li, .brand { display: flex; align-items: center; }
+header, .capture, .heading { justify-content: space-between; }
+header { padding: 18px 20px; background: white; }
+.brand { gap: 9px; font-size: 25px; font-weight: 700; letter-spacing: -.8px; }
+.brand img { width: 29px; height: 29px; }
+#connection { font-size: 12px; color: #5c646b; }
+#connection.online { color: #006a5a; }
+.capture { padding: 12px 20px; background: #e6f1ee; font-weight: 600; cursor: pointer; }
+input { appearance: none; width: 34px; height: 20px; border-radius: 12px; background: #697b82; padding: 3px; cursor: pointer; }
+input::before { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: white; }
+input:checked { background: #007068; }
+input:checked::before { transform: translateX(14px); }
+main { padding: 17px 20px; }
+h1 { font-size: 16px; margin: 0; }
+button { border: 0; border-radius: 5px; padding: 6px 10px; background: #006e64; color: white; font: 600 12px "Segoe UI", sans-serif; cursor: pointer; }
+button:disabled { opacity: .65; }
+button:focus-visible, input:focus-visible { outline: 2px solid #2356b3; outline-offset: 2px; }
+#refresh { background: transparent; color: #006e64; }
+ul { list-style: none; margin: 10px 0 0; padding: 0; max-height: 340px; overflow-y: auto; }
+li { gap: 9px; padding: 10px 0; border-bottom: 1px solid #d9e3e2; }
+.media { flex: 1; min-width: 0; }
+.name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta, #empty { font-size: 12px; color: #536970; }
+.feedback { color: #8c3619; }
+.meta { white-space: pre-line; }
+details { width: 100%; }
+summary { cursor: pointer; color: #006e64; }
+.inspect { background: transparent; color: #006e64; padding: 4px 0; }
+#full-video { margin-top: 8px; width: 100%; padding: 9px; }
+#quality-field:not([hidden]) { display: flex; align-items: center; gap: 10px; margin: 8px 0; } #quality { flex: 1; padding: 5px; }
+#site-row[hidden] { display: none; }
