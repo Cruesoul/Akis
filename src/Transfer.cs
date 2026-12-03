@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -163,6 +163,7 @@ namespace Akis {
             if (j.VerifyRenewal && File.Exists(part) && new FileInfo(part).Length > 0 &&
                 (offset == 0 || !j.Validator.StartsWith("\"") || j.Total <= 0))
                 throw new IOException("Kısmi dosyanın sürümü doğrulanamıyor. Yeni bağlantıyı ayrı bir indirme olarak ekleyin.");
+            bool segmented=App.Settings().Segmented;
             for (int attempt = 0; attempt < 2; attempt++) {
                 token.ThrowIfCancellationRequested();
                 var req = (HttpWebRequest)WebRequest.Create(j.Url);
@@ -207,6 +208,15 @@ namespace Akis {
                         }
                         QueueTools.Space(j.Folder, total, offset, false);
                         j.VerifyRenewal = false;
+                        if(segmented && Segments.Supported(total,offset,validator,res.Headers["Accept-Ranges"])){
+                            var final=res.ResponseUri;
+                            res.Close();
+                            if(Segments.Download(j,final,offset,total,validator,token,progress))return;
+                            segmented=false;
+                            offset=new FileInfo(part).Length;
+                            attempt=-1;
+                            continue;
+                        }
                         using (var output = new FileStream(part, offset == 0 ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.Read)) {
                             j.Validator = validator; j.Total = total; App.Save(j);
                             byte[] buffer = new byte[81920];

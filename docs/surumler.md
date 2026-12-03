@@ -1,4 +1,16 @@
-# Akış 2.6.1
+# Akış 2.7.0
+
+Windows x64 masaüstü uygulaması ve elle kurulan Chrome/Opera eklentisi 2.1.0.
+
+- Kuyrukta aynı anda 1–3 dosya çalışabilir. Her satırın kendi hızı, ilerlemesi ve duraklatma durumu vardır.
+- Destekleyen sunucularda büyük dosyalar iki doğrulanmış aralıkla indirilebilir.
+- Pano izleme açıldığında bağlantı kuyruğa eklenmeden önce onay alınır.
+- Ayarlar menüsündeki güncelleme düğmesi yt-dlp motorunun resmi güncelleyicisini çalıştırır.
+- Seçtiğiniz HTTPS sitesinde oturum gerektiren dosyalar açık sekmeden Akış’a aktarılabilir. Çerez değerleri tarayıcıda kalır.
+
+Mevcut kurulumunuzu güncelledikten sonra eklentiler sayfasında Akış için **Yeniden yükle** düğmesine basıp açık video veya dosya sekmelerini yenileyin.
+
+## Akış 2.6.1
 
 Bu sürüm Windows x64 masaüstü uygulamasını ve Chrome/Opera eklentisinin 2.0.1 sürümünü içerir.
 

@@ -31,3 +31,8 @@ summary { cursor: pointer; color: #006e64; }
 #full-video { margin-top: 8px; width: 100%; padding: 9px; }
 #quality-field:not([hidden]) { display: flex; align-items: center; gap: 10px; margin: 8px 0; } #quality { flex: 1; padding: 5px; }
 #site-row[hidden] { display: none; }
+
+#session-row[hidden], #session-form[hidden] { display: none; }
+#session-form { margin: 6px 0 10px; }
+#session-url { box-sizing: border-box; width: 100%; margin: 4px 0; padding: 5px; }
+#session-status { display: block; }

@@ -44,6 +44,8 @@ namespace Akis {
     }
     public class Options {
         public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Akış");
+        public int Concurrent=1;
+        public bool Segmented, WatchClipboard;
         public string Theme = "Performans";
         public bool Paused, Quiet;
         public int SpeedLimit, StartMinute = 120, EndMinute = 420;
@@ -144,21 +146,21 @@ namespace Akis {
             foreach (var prefix in new [] { @"Software\Google\Chrome", @"Software\Chromium", @"Software\Opera Software" })
                 using (var key = Registry.CurrentUser.CreateSubKey(prefix + @"\NativeMessagingHosts\" + Host)) key.SetValue("", manifest);
         }
-        static void EnsureWindow(bool quiet) {
+        internal static void EnsureWindow(bool quiet) {
             EventWaitHandle reveal;
             if (EventWaitHandle.TryOpenExisting(MutexName + ".Show", out reveal)) {
                 using (reveal) { if (!quiet) SignalWindow(reveal); }
             }
             else Process.Start(new ProcessStartInfo(Exe, quiet ? "--background" : "") { UseShellExecute = false });
         }
-        static Request ReadMessage(BinaryReader input) {
+        internal static Request ReadMessage(BinaryReader input) {
             int size = input.ReadInt32();
             if (size < 2 || size > 2097152) throw new IOException("Geçersiz mesaj boyutu.");
             byte[] bytes = input.ReadBytes(size);
             if (bytes.Length != size) throw new EndOfStreamException();
             return new JavaScriptSerializer().Deserialize<Request>(Encoding.UTF8.GetString(bytes));
         }
-        static void Reply(BinaryWriter output, object reply) {
+        internal static void Reply(BinaryWriter output, object reply) {
             byte[] bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(reply));
             output.Write(bytes.Length); output.Write(bytes); output.Flush();
         }
@@ -200,6 +202,7 @@ namespace Akis {
                     if (r.action == "ping") reply = new { ok = true };
                     else if (r.action == "xvideo" || r.action == "fbvideo") reply = PostVideo.Resolve(r.url,r.action == "fbvideo");
                     else if (r.action == "qualities") reply = new { ok = true, formats = YouTube.Qualities(r.url) };
+                    else if (r.action == "sessionFile") { BrowserFile.Receive(r,input,output); EnsureWindow(Settings().Quiet); reply=new {ok=true}; }
                     else if (r.action == "recording") { SaveRecording(r,input,output); reply = new { ok = true }; }
                     else if (r.action == "status" && r.ids != null && r.ids.Length <= 200) {
                         var states = new Dictionary<string,string>();

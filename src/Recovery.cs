@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -42,11 +42,13 @@ namespace Akis {
     }
     sealed class RateLimiter {
         internal static volatile int BytesPerSecond;
+        internal static volatile int DefaultTransfers=1;
         readonly Job job;
         internal RateLimiter(Job job) { this.job = job; }
         internal static int Limit(Job job) {
             int rate = job.FileRate;
-            return rate >= 0 ? rate : BytesPerSecond;
+            int shared=BytesPerSecond;
+            return rate>=0?rate:shared<=0?0:Math.Max(1,shared/DefaultTransfers);
         }
         internal int Chunk(int capacity) {
             int rate = Limit(job);

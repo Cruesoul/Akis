@@ -134,12 +134,12 @@ namespace Akis {
             Caption(e.Graphics,job.Name,new Rectangle(left,y,nameWidth,21),10,ForeColor,true);
             Caption(e.Graphics,job.Source+"   ·   "+Convert.ToString(row.Cells[2].Value),new Rectangle(left,y+20,nameWidth,17),8.5f,ForeColor);
             Caption(e.Graphics,Convert.ToString(row.Cells[3].Value),new Rectangle(right,y,178,20),9,accent);
-            if(job==active)Caption(e.Graphics,rateText+"   "+remainingTime,new Rectangle(right,y+20,178,17),8.5f,ForeColor);
+            if(IsRunning(job))Caption(e.Graphics,running[job].rateText+"   "+running[job].remainingTime,new Rectangle(right,y+20,178,17),8.5f,ForeColor);
         }
         void PaintInspector(object sender,PaintEventArgs e){
             var g=e.Graphics;int w=inspector.ClientSize.Width,h=inspector.ClientSize.Height;
             if(w<30 || h<30)return;
-            Job j=Selected()??active;
+            Job j=Selected()??running.Keys.FirstOrDefault();
             string name=j==null?"İndirme kuyruğu boş":j.Name;
             string state=j==null?"":Convert.ToString(rows.ContainsKey(j.Id)?rows[j.Id].Cells[2].Value:j.State);
             string amount=j==null?"":Convert.ToString(rows.ContainsKey(j.Id)?rows[j.Id].Cells[3].Value:"");

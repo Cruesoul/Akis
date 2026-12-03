@@ -2,6 +2,28 @@ importScripts("hls-lists.js");
 const host = "com.akis.downloads";
 const send = message => chrome.runtime.sendNativeMessage(host, message);
 chrome.runtime.onConnect.addListener(port => {
+  if(port.name==="session-file"){
+    const sender=port.sender;
+    if(sender?.id!==chrome.runtime.id || !sender.tab || sender.tab.incognito || !sender.url?.startsWith("https://"))return port.disconnect();
+    const origin=new URL(sender.url).origin;
+    const key="session."+origin;
+    let native,started=false,closed=false;
+    port.onDisconnect.addListener(()=>{closed=true;native?.disconnect();});
+    port.onMessage.addListener(async message=>{
+      try{
+        if(!started){
+          started=true;
+          if(message.action!=="sessionFile" || new URL(message.url).origin!==origin ||
+              new URL(sender.tab.url).origin!==origin || !(await chrome.storage.local.get(key))[key] || closed)throw Error();
+          native=chrome.runtime.connectNative(host);
+          native.onMessage.addListener(reply=>{if(!closed)port.postMessage(reply);});
+          native.onDisconnect.addListener(()=>{void chrome.runtime.lastError;if(!closed)port.disconnect();});
+        }else if(!native || !["chunk","finish"].includes(message.action))throw Error();
+        native.postMessage(message);
+      }catch{port.disconnect();}
+    });
+    return;
+  }
   if (port.name !== "save-recording" || port.sender?.id !== chrome.runtime.id || !port.sender.tab) return;
   const native = chrome.runtime.connectNative(host);
   let first = true;
@@ -397,6 +419,8 @@ async function intercept(item) {
   if (!http(url) || item.incognito || item.byExtensionId || item.state !== "in_progress" || item.paused ||
       (item.danger && item.danger !== "safe" && item.danger !== "allowlistedByPolicy")) return;
   if ((await chrome.storage.local.get("capture")).capture === false || await siteExcluded(http(item.referrer) ? item.referrer : url)) return;
+  const sessionKey="session."+new URL(http(item.referrer)?item.referrer:url).origin;
+  if((await chrome.storage.local.get(sessionKey))[sessionKey])return;
   const id = item.id, key = handoffKey(id);
   const job = crypto.randomUUID().replaceAll("-", "");
   pending.add(id);

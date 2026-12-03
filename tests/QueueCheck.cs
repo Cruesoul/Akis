@@ -62,9 +62,9 @@ namespace Akis {
                     var time = Stopwatch.StartNew();
                     while (!File.Exists(Path.Combine(root, "c")) && time.Elapsed.TotalSeconds < 28) {
                         Application.DoEvents();
-                        var live=grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r=>r.Height==grid.RowTemplate.Height && r.Tag==Field<Job>(form,"active"));
+                        var live=grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r=>r.Height==grid.RowTemplate.Height && ((Job)r.Tag).State=="running");
                         if(live!=null && Convert.ToString(live.Cells[4].Value).EndsWith("/sn") &&
-                            Field<string>(form,"remainingTime").Length>0 && live.Cells[5].Value is int && (int)live.Cells[5].Value>0 && (int)live.Cells[5].Value<100 && grid.Columns[5].DisplayIndex==1)sawLiveRow=true;
+                            live.Cells[5].ToolTipText.Length>0 && live.Cells[5].Value is int && (int)live.Cells[5].Value>0 && (int)live.Cells[5].Value<100 && grid.Columns[5].DisplayIndex==1)sawLiveRow=true;
                         Thread.Sleep(20);
                     }
                     if (!responses.IsCompleted || !File.Exists(Path.Combine(root, "c"))) throw new Exception("Retry timed out");

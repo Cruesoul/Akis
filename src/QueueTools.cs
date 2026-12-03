@@ -113,7 +113,7 @@ namespace Akis {
         Job[] SelectedJobs(){return grid.SelectedRows.Cast<DataGridViewRow>().Where(r=>r.Visible).Select(r=>r.Tag as Job).Where(j=>j!=null).ToArray();}
         void BulkState(bool pause){
             foreach(var j in SelectedJobs()){
-                if(j==active){if(pause){individualPause=true;stop.Cancel();}continue;}
+                if(IsRunning(j)){if(pause){running[j].individualPause=true;running[j].stop.Cancel();}continue;}
                 if(pause && j.State=="queued") j.State="paused";
                 else if(!pause && (j.State=="error"||j.State=="paused")){j.State="queued";j.RetryAt=0;j.Retries=0;j.Error=null;}
                 else continue;
@@ -123,22 +123,22 @@ namespace Akis {
         }
         void BulkRemove(){ RemoveJobs(SelectedJobs(),false,false); }
         void RemoveJobs(Job[] selected,bool clear,bool disk){
-            if(selected.Length==0 || confirmingRemoval || (disk && selected.Contains(active)))return;
+            if(selected.Length==0 || confirmingRemoval || (disk && selected.Any(IsRunning)))return;
             int unfinished=selected.Count(j=>j.State!="done");
             string title=disk?"Listeden ve klasörden sil":clear?"Kuyruğu temizle":"Listeden sil";
             confirmingRemoval=true;
             try {
-                if(clear || disk || selected.Length>1 || selected.Contains(active)){
+                if(clear || disk || selected.Length>1 || selected.Any(IsRunning)){
                     string message=selected.Length+" kayıt kuyruktan kaldırılsın mı?";
                     if(unfinished>0)message+="\n"+unfinished+" indirme henüz tamamlanmadı.";
-                    if(selected.Contains(active))message+=" Etkin indirme durdurulacak.";
+                    if(selected.Any(IsRunning))message+=" Etkin indirme durdurulacak.";
                     message+=disk?"\nİndirilen dosyalar ve geçici parçalar kalıcı olarak silinecek.":"\nİndirilen dosyalar ve geçici parçalar diskte kalacak.";
                     if(disk && selected.Length==1)message+="\n"+StoredFile(selected[0]);
                     if(MessageBox.Show(this,message,title,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 }
                 foreach(var j in selected){
                     if(!jobs.ContainsKey(j.Id))continue;
-                    if(j==active){forgetAfterStop=j;individualPause=true;stop.Cancel();continue;}
+                    if(IsRunning(j)){running[j].forgetAfterStop=true;running[j].individualPause=true;running[j].stop.Cancel();continue;}
                     if(disk){
                         string path=StoredFile(j);
                         if(j.Kind=="ytpage" && Directory.Exists(YouTube.Stage(j)))YouTube.ClearStage(YouTube.Stage(j));
@@ -149,12 +149,12 @@ namespace Akis {
             } finally {confirmingRemoval=false;RefreshQueue();}
         }
         void Renew(Job j){
-            if(j==active || j.Kind!="file" || j.State=="done" || j.Ready)return;
+            if(IsRunning(j) || j.Kind!="file" || j.State=="done" || j.Ready)return;
             using(var d=Dialog("İndirme bağlantısını yenile",555,120)){
                 var box=new TextBox{Left=12,Top=14,Width=530,Text=j.Url};
                 var save=ButtonFor("Yeni bağlantıyla devam et",delegate{
                     Uri uri;if(!QueueTools.Link(box.Text.Trim(),out uri))throw new IOException("Geçerli bir HTTP veya HTTPS bağlantısı girin.");
-                    if(j==active||j.State=="done"||j.Ready)throw new IOException("Kayıt durumu değişti.");
+                    if(IsRunning(j)||j.State=="done"||j.Ready)throw new IOException("Kayıt durumu değişti.");
                     j.VerifyRenewal=File.Exists(j.PartPath()) && new FileInfo(j.PartPath()).Length>0;
                     j.Url=uri.AbsoluteUri;j.UseCurl=false;j.Error=null;j.Retries=0;j.RetryAt=0;j.State="queued";App.Save(j);d.DialogResult=DialogResult.OK;
                 });save.Location=new Point(12,56);d.Controls.AddRange(new Control[]{box,save});d.ShowDialog(this);

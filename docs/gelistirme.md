@@ -40,7 +40,7 @@ if ($LASTEXITCODE -ne 0) { throw "Derleme başarısız" }
 
 ## Video araçları ve kurulum paketi
 
-2.6.1 paketindeki yardımcı araçlar FFmpeg Essentials 9.0.2, yt-dlp 2026.11.23 ve Node.js 24.21.0’dır. Aynı dosyalarla çalışmak için 2.6.1 sürümünü kurun ve aşağıdaki komutları kullanın. Kaynak deponun klonu bu büyük ikili dosyaları içermez.
+2.7.0 paketindeki yardımcı araçlar FFmpeg Essentials 9.0.2, yt-dlp 2026.11.23 ve Node.js 24.21.0’dır. Aynı dosyalarla çalışmak için 2.7.0 sürümünü kurun ve aşağıdaki komutları kullanın. Kaynak deponun klonu bu büyük ikili dosyaları içermez.
 
 ~~~powershell
 $appDir = Join-Path $env:LOCALAPPDATA 'Programs\Akis'

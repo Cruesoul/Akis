@@ -9,6 +9,8 @@
   <header><div class="brand"><img src="icons/48.png" alt="">Akış</div><span id="connection" role="status">Bağlanıyor…</span></header>
   <label class="capture"><span>Tarayıcı indirmelerini yakala</span><input id="capture" type="checkbox" role="switch"></label>
   <label class="capture" id="site-row" hidden><span>Bu sitedeki indirmeleri tarayıcıya bırak</span><input id="site-exclude" type="checkbox"></label>
+  <label class="capture" id="session-row" hidden><span>Bu sitedeki dosya bağlantılarında oturumumu kullan</span><input id="session-file" type="checkbox"></label>
+  <form id="session-form" hidden><label>Oturumlu dosya bağlantısı <input id="session-url" type="url" placeholder="https://…" required></label> <button type="submit">Akış’a kaydet</button><small id="session-status" role="status"></small></form>
   <main>
     <div class="heading"><h1>Sayfadaki videolar</h1><button id="refresh">Yenile</button></div>
     <label id="quality-field" hidden>Video kalitesi <select id="quality"></select></label>

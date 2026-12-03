@@ -1,8 +1,8 @@
 # Akış
 
-Akış, Chrome ve Opera indirmelerini Windows’ta kalıcı bir kuyruğa alır. Dosyaları eklenme sırasıyla, aynı anda bir aktarım çalıştırarak indirir.
+Akış, Chrome ve Opera indirmelerini Windows’ta kalıcı bir kuyruğa alır. Varsayılan olarak dosyaları sırayla indirir. Ayarlar’dan eşzamanlı indirme sayısını üçe kadar çıkarabilirsiniz.
 
-**[Windows için Akış 2.6.1 kurulumunu indir](https://github.com/Cruesoul/Akis/releases/download/v2.6.1/Akis-Setup.exe)** · [English quick start](docs/quick-start.en.md) · [Sürüm notları](docs/surumler.md)
+**[Windows için Akış 2.7.0 kurulumunu indir](https://github.com/Cruesoul/Akis/releases/download/v2.7.0/Akis-Setup.exe)** · [English quick start](docs/quick-start.en.md) · [Sürüm notları](docs/surumler.md)
 
 Windows 10 ve üzeri x64 sistemlerde çalışır. Arayüz Türkçedir. Chrome ve Opera aynı eklentiyi kullanır.
 
@@ -34,6 +34,19 @@ Tarayıcı eklentisini açıp **Tarayıcı indirmelerini yakala** seçeneğini e
 Masaüstü bir dosyayı kaydederken Opera’nın özgün indirmesi duraklatılır. Eklenti dakikada bir durumu denetler. Aktarım tamamlanınca özgün isteği iptal eder. Masaüstü aktarımı hata verirse Opera’nın özgün isteğini sürdürmeyi dener. Tarayıcı bu sırada açık olmalıdır. İndirmeyi elle eklerseniz veya video listesinden başlatırsanız hata bilgisi masaüstünde görünür.
 
 Dosya satırına sağ tıklayarak bağlantıyı kopyalayabilir veya klasörü açabilirsiniz. **Listeden sil**, tamamlanmış veya kısmi dosyayı diskte bırakır. **Listeden ve klasörden sil**, gösterilen dosyayı onayınızla kalıcı olarak siler. **Tekrar indir**, tamamlanan dosyayı korur ve bağlantıyı güncel kayıt klasörüne yeniden indirmek üzere kuyruğa alır.
+
+## Oturum gerektiren dosyalar
+
+Dosyanın bulunduğu HTTPS sitesine giriş yapın. Eklentide **Bu sitedeki dosya bağlantılarında oturumumu kullan** seçeneğini açın. Aynı siteye ait dosya bağlantısına tıklayın veya uzantısız adresler için **Oturumlu dosya bağlantısı** alanına adresi yapıştırıp **Akış’a kaydet** düğmesine basın. Aktarım boyunca sekmeyi açık tutun. Tarayıcı oturumu ile indirilen dosya tamamlandığında Akış’ın kayıt klasöründe ve kuyruk geçmişinde görünür.
+
+Çerezleri tarayıcı yönetir; masaüstüne dosya içeriği aktarılır. Site tercihi başta kapalıdır. Başka bir siteye yönlenen bağlantılar, form gönderimi gerektiren dosyalar ve gizli sekmeler bu yöntemin kapsamı dışındadır. Oturumlu akış kesilirse aynı sekmeden yeniden başlatabilirsiniz.
+
+## Aktarım ayarları
+
+- **Eşzamanlı indirme sayısı:** 1, 2 veya 3 seçin. Sayıyı azaltırsanız mevcut dosyalar tamamlanır ve yeni indirmeler seçtiğiniz sınıra göre başlar.
+- **Büyük dosyalarda parçalı indirme:** Sunucu bayt aralıklarını ve güçlü bir ETag doğrulayıcısını destekliyorsa en az 4 MiB kalan doğrudan dosyalarda iki aralık eşzamanlı alınır. Aralık doğrulaması başarısız olursa tek bağlantılı aktarıma dönülür. Kalıcı kısmi dosyaya yalnızca doğrulanan sıralı baytlar yazılır.
+- **Panodaki bağlantıları öner:** Etkinleştirdikten sonra kopyalanan HTTP(S) bağlantıları onayınızla kuyruğa eklenir. Varsayılan olarak kapalıdır.
+- **yt-dlp motorunu güncelle:** Kurulu yt-dlp çalıştırılabilir dosyasının kendi güncelleyicisini çalıştırır. Sonuç penceresinde motor sürümünü veya hata bilgisini görebilirsiniz.
 
 ## Pencere temaları
 

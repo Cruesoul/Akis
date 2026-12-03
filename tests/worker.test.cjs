@@ -202,3 +202,28 @@ test("Facebook feed declines ambiguous duration; a Reel permalink can resolve a 
   const chosen=await s.run("selectFacebookVideo([], 'https://www.facebook.com/reel/2055421468969645',null,{})");
   assert.equal(chosen[0].name,"Facebook-2055421468969645.mp4");assert.equal(chosen[0].duration,26.433);
 });
+
+test("a session-enabled site's browser download keeps its original authenticated request",async()=>{
+  const s=setup();
+  s.state["session.https://example.test"]=true;
+  await s.run("intercept(item)");
+  assert.deepEqual(s.calls,[]);
+  assert.equal(s.item.paused,false);
+});
+
+test("session file bridge refuses cross-origin, disabled, and private senders",async()=>{
+  for(const mode of ["cross-origin","disabled","private"]){
+    const s=setup();let connect,listener,disconnected=false,native=false;
+    s.chrome.runtime.onConnect.addListener=fn=>{connect=fn};
+    s.chrome.runtime.connectNative=()=>{native=true;throw Error("unexpected native connection")};
+    s.run(code.slice(code.indexOf("chrome.runtime.onConnect"),code.indexOf("const http")));
+    const url="https://example.test/page";
+    const port={name:"session-file",sender:{id:"local",url,tab:{url,incognito:mode==="private"}},
+      onDisconnect:{addListener(){}},onMessage:{addListener(fn){listener=fn}},disconnect(){disconnected=true}};
+    s.chrome.runtime.id="local";
+    s.state["session.https://example.test"]=mode!=="disabled";
+    connect(port);
+    if(listener)await listener({action:"sessionFile",url:mode==="cross-origin"?"https://outside.test/a.zip":url});
+    assert.equal(native,false);assert.equal(disconnected,true);
+  }
+});

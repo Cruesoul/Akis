@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=Akis.DownloadManager
 AppName=Akış
-AppVersion=2.6.1
+AppVersion=2.7.0
 DefaultDirName={localappdata}\Programs\Akis
 DefaultGroupName=Akış
 PrivilegesRequired=lowest

@@ -121,6 +121,29 @@ async function refresh() {
     byId("site-row").hidden = !/^https?:$/.test(page.protocol);
     site.checked = !!(await chrome.storage.local.get(siteKey))[siteKey];
     site.onchange = () => site.checked ? chrome.storage.local.set({[siteKey]:true}) : chrome.storage.local.remove(siteKey);
+    const sessionKey="session."+page.origin;
+    byId("session-row").hidden=page.protocol!=="https:" || tab.incognito;
+    const session=byId("session-file");
+    session.checked=!!(await chrome.storage.local.get(sessionKey))[sessionKey];
+    const form=byId("session-form");
+    form.hidden=!session.checked || byId("session-row").hidden;
+    session.onchange=async()=>{
+      if(session.checked)await chrome.storage.local.set({[sessionKey]:true});else await chrome.storage.local.remove(sessionKey);
+      form.hidden=!session.checked;
+    };
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const status=byId("session-status"),button=form.querySelector("button");
+      try{
+        const url=new URL(byId("session-url").value);
+        if(url.origin!==page.origin || url.username || url.password)throw Error("Dosya adresi bu HTTPS sitesine ait olmalı.");
+        button.disabled=true;status.textContent="Dosya aktarılıyor. Sekmeyi açık tutun.";
+        const reply=await chrome.tabs.sendMessage(tab.id,{action:"session-download",url:url.href},{frameId:0});
+        if(!reply?.ok)throw Error(reply?.error || "Oturumlu dosya aktarılamadı.");
+        status.textContent="Akış’a kaydedildi.";
+      }catch(error){status.textContent=error.message;}
+      finally{button.disabled=false;}
+    };
     const id = page.pathname === "/watch" ? page.searchParams.get("v") : page.pathname.match(/^\/shorts\/([^/]+)$/)?.[1];
     const fullVideo = ["www.youtube.com","youtube.com","m.youtube.com"].includes(page.hostname) && /^[A-Za-z0-9_-]{11}$/.test(id || "");
     const full = byId("full-video");

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Akış • İndirme yöneticisi",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Chrome ve Opera indirmelerini Akış kuyruğuna aktarır ve sekmedeki indirilebilir videoları listeler.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArtumEZjjLkZZPij6ALy1bUMbSsPCF7J0Gc3m2SDGmPjbo8gDNepsMRaE5Q8hg5zsE97ze2Ze9DRBQF3f16eilXPimSNjN9xVYLw8ph2gtm2eYnddEo+D2vQMcub0wBi0WATf2DZB6n87YwcrXf0KbzPG1M2uHIibBmEI2qEIPJKT7M/ZhPIRVD/Q7+zf0qwmz8zpprXrbRvl3EKXtujwVd2HhF68o24OIPqhEO4gAn+yhi2TQJ4cI3UF4pcxFFbWk+trOcbSO2bc2ITh8y+ml6nBjyRIxYuQ+3F7xXziiPj8yZ5paOJTj99RfKhSQKRoO1hLJhMGp62/W97Kuw5tFwIDAQAB",
   "permissions": ["downloads", "downloads.ui", "nativeMessaging", "storage", "webRequest", "webNavigation", "scripting", "alarms"],

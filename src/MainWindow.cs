@@ -24,24 +24,26 @@ namespace Akis {
         }
         readonly DataGridView grid = new QueueGrid();
         bool confirmingRemoval;
-        Job forgetAfterStop;
+
         readonly Label summary = new Label(), detail = new Label();
         readonly Button pauseQueue, toggle, remove, folder;
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 450 };
         readonly Options options = App.Settings();
-        Job active;
-        CancellationTokenSource stop;
-        bool individualPause, closing, exitRequested;
+        sealed class Activity {
+            internal readonly CancellationTokenSource stop=new CancellationTokenSource();
+            internal readonly Stopwatch rateClock=new Stopwatch();
+            internal bool individualPause, forgetAfterStop;
+            internal string remainingTime="", rateText="—";
+            internal volatile string transferPhase;
+            internal long mediaProgress=-1, received=-1, length=-1, rateBaseline;
+            internal double bytesPerSecond;
+        }
+        readonly Dictionary<Job,Activity> running=new Dictionary<Job,Activity>();
+        bool IsRunning(Job job){return job!=null && running.ContainsKey(job);}
+        void CancelAll(){foreach(var task in running.Values)task.stop.Cancel();}
+        bool closing, exitRequested;
         readonly NotifyIcon tray = new NotifyIcon();
         readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
-        string remainingTime = "";
-        long mediaProgress;
-        long received, length;
-        readonly Stopwatch rateClock = new Stopwatch();
-        long rateBaseline;
-        string rateText;
-        double bytesPerSecond;
-        volatile string transferPhase;
         readonly TextBox search = new TextBox { Width = 120, AccessibleName = "Dosya adı ara" };
         readonly ComboBox filter = new ComboBox { Width = 99, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Durum filtresi" };
         Job notificationJob;
@@ -51,6 +53,7 @@ namespace Akis {
             Font = new Font("Segoe UI", 9); ForeColor = Ink; BackColor = Paper;
             Size = new Size(820, 404); MinimumSize = new Size(660, 335); StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
+            ServicePointManager.DefaultConnectionLimit=Math.Max(8,ServicePointManager.DefaultConnectionLimit);
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)0;
             page = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10, 6, 10, 6), RowCount = 6, ColumnCount = 1 };
             foreach (int h in new [] { 34, 32, 27, -1, 32, 23 })
@@ -139,7 +142,7 @@ namespace Akis {
                 bool multi=selected.Length>1;
                 foreach(ToolStripItem item in rowMenu.Items)item.Visible=!multi;
                 selectAll.Visible=true;
-                bulkPause.Visible=multi && selected.Any(x=>x==active || x.State=="queued");
+                bulkPause.Visible=multi && selected.Any(x=>IsRunning(x) || x.State=="queued");
                 bulkResume.Visible=multi && selected.Any(x=>x.State=="paused" || x.State=="error");
                 forget.Visible=forget.Enabled=showFolder.Visible=copy.Visible=true;
                 copy.Enabled=selected.Any(x=>!String.IsNullOrEmpty(x.Url));
@@ -149,16 +152,16 @@ namespace Akis {
                 repeat.Visible=selected.Any(x=>x.State=="done");
                 nextItem.Visible=selected.Any(x=>x.State=="queued");
                 delete.Visible=true;
-                delete.Enabled=selected.All(x=>x!=active) && selected.Any(x=>File.Exists(StoredFile(x)) || (x.Kind=="ytpage" && Directory.Exists(YouTube.Stage(x))));
+                delete.Enabled=selected.All(x=>!IsRunning(x)) && selected.Any(x=>File.Exists(StoredFile(x)) || (x.Kind=="ytpage" && Directory.Exists(YouTube.Stage(x))));
                 if(multi)return;
                 changeFolder.Visible=CanChangeFolder(j);
-                renew.Visible=j!=active && j.State!="done" && j.Kind=="file" && !j.Ready;
+                renew.Visible=!IsRunning(j) && j.State!="done" && j.Kind=="file" && !j.Ready;
                 nextItem.Visible = j.State == "queued";
                 repeat.Visible = j.State == "done";
                 pause.Visible = j.State != "done"; pause.Text = toggle.Text; pause.Enabled = toggle.Enabled;
                 copy.Enabled = !String.IsNullOrEmpty(j.Url);
                 forget.Enabled = true;
-                delete.Enabled = j != active && (File.Exists(StoredFile(j)) || (j.Kind == "ytpage" && Directory.Exists(YouTube.Stage(j))));
+                delete.Enabled = !IsRunning(j) && (File.Exists(StoredFile(j)) || (j.Kind == "ytpage" && Directory.Exists(YouTube.Stage(j))));
             };
             grid.ContextMenuStrip = rowMenu;
             grid.MouseDown += delegate(object sender, MouseEventArgs e) {
@@ -167,7 +170,7 @@ namespace Akis {
                 if (hit.RowIndex >= 0) { if (!grid.Rows[hit.RowIndex].Selected) grid.CurrentCell = grid.Rows[hit.RowIndex].Cells[0]; }
                 else grid.ClearSelection();
             };
-            timer.Tick += delegate { RefreshQueue(); }; Shown += delegate { RefreshQueue(); timer.Start(); };
+            timer.Tick += delegate { RefreshQueue(); CheckClipboard(); }; Shown += delegate { RefreshQueue(); timer.Start(); };
             tray.Icon = Icon; tray.Text = "Akış"; tray.ContextMenuStrip = trayMenu;
             trayMenu.Items.Add("Akış’ı aç", null, delegate { App.RevealWindow(this); });
             trayMenu.Items.Add("Çıkış", null, delegate { exitRequested = true; Close(); });
@@ -188,7 +191,7 @@ namespace Akis {
             FormClosing += delegate(object sender, FormClosingEventArgs e) {
                 if (!exitRequested && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); return; }
                 exitRequested = true;
-                if (active != null) { e.Cancel = true; closing = true; Enabled = false; stop.Cancel(); }
+                if (running.Count!=0) { e.Cancel = true; closing = true; Enabled = false; CancelAll(); }
             };
         }
         static bool SupportsFileRate(Job job) {
@@ -224,6 +227,7 @@ namespace Akis {
         }
         void ConfigureMenu(ToolStripItemCollection menu) {
             AddThemeMenu(menu);
+            AddTransferSettings(menu);
             menu.Add("Klasör kuralları ve zamanlama",null,delegate { QueueSettings(); });
             var speed = new ToolStripMenuItem("Dosya indirme hız sınırı"); menu.Add(speed);
             foreach (int rate in new [] { 0, 256 * 1024, 1024 * 1024, 2 * 1024 * 1024, 5 * 1024 * 1024 }) {
@@ -283,7 +287,7 @@ namespace Akis {
                 path + "\n\nKlasör yolu panoya kopyalansın mı?", "Tarayıcı eklentisi", MessageBoxButtons.YesNo) == DialogResult.Yes) Clipboard.SetText(path);
         }
         bool CanChangeFolder(Job j) {
-            return j!=active && j.State!="done" && !j.Ready && !File.Exists(j.PartPath()) && !Directory.Exists(YouTube.Stage(j));
+            return !IsRunning(j) && j.State!="done" && !j.Ready && !File.Exists(j.PartPath()) && !Directory.Exists(YouTube.Stage(j));
         }
         void ChooseFolder() {
             using (var dialog = new FolderBrowserDialog { SelectedPath = options.Folder, Description = "Yeni indirmelerin kaydedileceği klasörü seçin." })
@@ -299,11 +303,11 @@ namespace Akis {
         }
         void ToggleQueue() {
             options.Paused = !options.Paused; App.Write(App.Config, options);
-            if (options.Paused && stop != null) stop.Cancel(); RefreshQueue();
+            if (options.Paused) CancelAll(); RefreshQueue();
         }
         void ToggleSelected() {
             var j = Selected(); if (j == null) return;
-            if (j == active) { individualPause = true; stop.Cancel(); }
+            if (IsRunning(j)) { running[j].individualPause = true; running[j].stop.Cancel(); }
             else { j.State = j.State == "queued" ? "paused" : "queued"; j.Error = null; j.RetryAt = 0; j.Retries = 0; App.Save(j); }
             RefreshQueue();
         }
@@ -337,7 +341,7 @@ namespace Akis {
         }
         void Selection() {
             var j = Selected();
-            toggle.Enabled = j != null && j.State != "done" && (j != active || !stop.IsCancellationRequested);
+            toggle.Enabled = j != null && j.State != "done" && (!IsRunning(j) || !running[j].stop.IsCancellationRequested);
             toggle.Text = j != null && j.State == "error" ? "Yeniden dene" : j != null && j.State == "paused" ? "Devam ettir" : "Duraklat";
             remove.Enabled = j != null; folder.Enabled = j != null;
             detail.Text = j == null ? "Kayıt klasörü  •  " + options.Folder : j.Error ?? (j.Target ?? Path.Combine(j.Folder, j.Name));
@@ -349,7 +353,7 @@ namespace Akis {
         void RefreshQueue() {
             if (closing) return;
             bool allowed=QueueTools.Allowed(options,DateTime.Now);
-            if(!allowed && stop!=null && !stop.IsCancellationRequested)stop.Cancel();
+            if(!allowed)CancelAll();
             Directory.CreateDirectory(App.Jobs);
             var added = new List<Job>();
             foreach (var file in Directory.EnumerateFiles(App.Jobs, "*.json")) {
@@ -361,9 +365,11 @@ namespace Akis {
             foreach (var j in added.OrderBy(x => x.Created)) {
                 jobs.Add(j.Id, j); var row = grid.Rows[grid.Rows.Add(j.Name, j.Source, "", "")]; row.Tag = j; rows.Add(j.Id, row);
             }
-            if (active == null) {
+            if (running.Count==0) {
                 tray.Text = options.Paused ? "Akış · Kuyruk duraklatıldı" : "Akış · Etkin indirme yok";
             }
+            RateLimiter.DefaultTransfers=Math.Max(1,running.Keys.Count(j=>j.Kind=="file" && j.FileRate<0));
+            if(running.Count>1)tray.Text=String.Join("\n",running.Keys.Select(j=>j.Name.Length>17?j.Name.Substring(0,16)+"…":j.Name));
             foreach (var j in jobs.Values) {
                 var cells = rows[j.Id].Cells; if(!Equals(cells[0].Value,j.Name))cells[0].Value=j.Name;
                 string state = "Bekliyor", amount = "—";
@@ -372,46 +378,47 @@ namespace Akis {
                     state = "Tekrar denenecek · " + Math.Ceiling(TimeSpan.FromTicks(j.RetryAt - DateTime.UtcNow.Ticks).TotalSeconds) + " sn";
                 else if (j.State == "queued" && j.Priority > 0) state = "Öncelikli";
                 if (j.State == "paused") state = "Duraklatıldı";
-                if (j != active && j.State!="done" && File.Exists(j.PartPath())) {
+                if (!IsRunning(j) && j.State!="done" && File.Exists(j.PartPath())) {
                     long partial=new FileInfo(j.PartPath()).Length;
                     amount=SizeText(partial)+(j.Total>0?" / "+SizeText(j.Total):"");
                     progress=j.Total>0?(int)Math.Min(99,100.0*partial/j.Total):-1;
                 }
                 if (j.State == "error") state = "Hata";
                 if (j.State == "done") { state = "Tamamlandı"; progress=100; amount=j.Total>=0?SizeText(j.Total):"—"; }
-                if (j == active) {
-                    state = stop.IsCancellationRequested ? "Durduruluyor" : transferPhase ?? "İndiriliyor";
-                    long bytes = Interlocked.Read(ref received), total = Interlocked.Read(ref length);
-                    if (bytes >= 0 && (!rateClock.IsRunning || bytes < rateBaseline)) {
-                        rateBaseline = bytes; rateClock.Restart(); bytesPerSecond = 0; rateText = "—";
-                    } else if (rateClock.ElapsedMilliseconds >= 750) {
-                        double measured = (bytes - rateBaseline) / rateClock.Elapsed.TotalSeconds;
-                        bytesPerSecond = measured <= 0 || bytesPerSecond <= 0 ? measured : bytesPerSecond * 0.65 + measured * 0.35;
-                        rateText = SizeText((long)bytesPerSecond) + "/sn";
-                        rateBaseline = bytes; rateClock.Restart();
+                Activity task;
+                if (running.TryGetValue(j,out task)) {
+                    state = task.stop.IsCancellationRequested ? "Durduruluyor" : task.transferPhase ?? "İndiriliyor";
+                    long bytes = Interlocked.Read(ref task.received), total = Interlocked.Read(ref task.length);
+                    if (bytes >= 0 && (!task.rateClock.IsRunning || bytes < task.rateBaseline)) {
+                        task.rateBaseline = bytes; task.rateClock.Restart(); task.bytesPerSecond = 0; task.rateText = "—";
+                    } else if (task.rateClock.ElapsedMilliseconds >= 750) {
+                        double measured = (bytes - task.rateBaseline) / task.rateClock.Elapsed.TotalSeconds;
+                        task.bytesPerSecond = measured <= 0 || task.bytesPerSecond <= 0 ? measured : task.bytesPerSecond * 0.65 + measured * 0.35;
+                        task.rateText = SizeText((long)task.bytesPerSecond) + "/sn";
+                        task.rateBaseline = bytes; task.rateClock.Restart();
                     }
                     bytes = Math.Max(0, bytes);
-                    long fraction = total > 0 ? (long)(1000.0 * bytes / total) : Interlocked.Read(ref mediaProgress);
+                    long fraction = total > 0 ? (long)(1000.0 * bytes / total) : Interlocked.Read(ref task.mediaProgress);
                     string percent = fraction >= 0 ? "%" + (Math.Min(999, fraction) / 10) : "";
                     amount = SizeText(bytes) + (total > 0 ? " / " + SizeText(total) : "");
                     progress = fraction<0?-1:(int)(Math.Min(999,fraction)/10);
                     string eta = "";
-                    if (bytesPerSecond > 0 && total > bytes && !stop.IsCancellationRequested && state != "Birleştiriliyor") {
-                        double seconds = Math.Min(86400 * 365, (total - bytes) / bytesPerSecond);
+                    if (task.bytesPerSecond > 0 && total > bytes && !task.stop.IsCancellationRequested && state != "Birleştiriliyor") {
+                        double seconds = Math.Min(86400 * 365, (total - bytes) / task.bytesPerSecond);
                         var left = TimeSpan.FromSeconds(Math.Ceiling(seconds));
                         eta = "Kalan ≈ " + (left.TotalHours >= 1 ? (int)left.TotalHours + " sa " + left.Minutes + " dk" :
                             left.TotalMinutes >= 1 ? (int)left.TotalMinutes + " dk " + left.Seconds + " sn" : left.Seconds + " sn");
                     }
-                    remainingTime = eta;
+                    task.remainingTime = eta;
                     string name = j.Name.Length > 28 ? j.Name.Substring(0, 27) + "…" : j.Name;
-                    tray.Text = name + "\n" + (percent.Length > 0 ? percent : SizeText(bytes)) + "   ·   " + rateText;
+                    if(running.Count==1)tray.Text = name + "\n" + (percent.Length > 0 ? percent : SizeText(bytes)) + "   ·   " + task.rateText;
                 }
-                UpdateCell(cells[2],state); UpdateCell(cells[3],amount); UpdateCell(cells[4],j==active?rateText:"—");
+                UpdateCell(cells[2],state); UpdateCell(cells[3],amount); UpdateCell(cells[4],IsRunning(j)?task.rateText:"—");
                 if(!Equals(cells[5].Value,progress)){
                     cells[5].Value=progress;
                     if(options.Theme=="Sinema")grid.InvalidateRow(rows[j.Id].Index);
                 }
-                cells[5].ToolTipText=j==active?remainingTime:"";
+                cells[5].ToolTipText=IsRunning(j)?task.remainingTime:"";
             }
             ApplyFilter();
             string selectionPath = Path.Combine(App.Root, "selection.json");
@@ -424,38 +431,38 @@ namespace Akis {
             pauseQueue.Text = options.Paused ? "Kuyruğu başlat" : "Kuyruğu duraklat";
             summary.Text = "İndirme kuyruğu   ·   " + jobs.Count + " kayıt" + (options.Paused ? "   ·   Duraklatıldı" : allowed ? "" : "   ·   Zamanlama bekleniyor");
             Selection();
-            if (active == null && !confirmingRemoval && !options.Paused && allowed) {
-                var next = jobs.Values.Where(j => j.State == "queued" && j.RetryAt <= DateTime.UtcNow.Ticks).OrderByDescending(j => j.Priority).ThenBy(j => j.Created).FirstOrDefault();
-                if (next != null) StartJob(next);
+            if (!confirmingRemoval && !options.Paused && allowed && !updatingEngine) {
+                var next = jobs.Values.Where(j => j.State == "queued" && j.RetryAt <= DateTime.UtcNow.Ticks).OrderByDescending(j => j.Priority).ThenBy(j => j.Created).Take(Math.Max(0,Math.Min(3,Math.Max(1,options.Concurrent))-running.Count)).ToArray();
+                foreach(var job in next)StartJob(job);
             }
         }
         async void StartJob(Job j) {
-            remainingTime = ""; active = j; individualPause = false; stop = new CancellationTokenSource();
-            Interlocked.Exchange(ref mediaProgress, -1); rateClock.Reset(); bytesPerSecond = 0; rateText = "—"; transferPhase = j.Kind == "ytpage" ? "Hazırlanıyor" : null;
-            Interlocked.Exchange(ref received, -1); Interlocked.Exchange(ref length, -1);
+            var task=new Activity();
+            if(j.Kind=="ytpage")task.transferPhase="Hazırlanıyor";
+            running.Add(j,task);
             try {
                 if(j.Started==0)j.Started=DateTime.UtcNow.Ticks; j.Attempts++;
                 j.State = "running"; j.RetryAt = 0; j.Error = null; App.Save(j);
                 if (options.Quiet) Notify(j, "İndirme başladı", false);
-                await Task.Run(delegate { Transfer.RunWithProgress(j, stop.Token, delegate(long count, long total) {
-                    Interlocked.Exchange(ref received, count); Interlocked.Exchange(ref length, total);
-                }, delegate(double ratio) { Interlocked.Exchange(ref mediaProgress, (long)(1000 * Math.Max(0, Math.Min(1, ratio)))); }, delegate(string phase) { transferPhase = phase; }); });
+                await Task.Run(delegate { Transfer.RunWithProgress(j, task.stop.Token, delegate(long count, long total) {
+                    Interlocked.Exchange(ref task.received, count); Interlocked.Exchange(ref task.length, total);
+                }, delegate(double ratio) { Interlocked.Exchange(ref task.mediaProgress, (long)(1000 * Math.Max(0, Math.Min(1, ratio)))); }, delegate(string phase) { task.transferPhase = phase; }); });
                 j.Finished=DateTime.UtcNow.Ticks; j.State = "done"; j.Total = new FileInfo(j.Target).Length;
                 Notify(j, "İndirme tamamlandı · Klasörde göster", true);
             } catch (Exception e) {
-                if (stop.IsCancellationRequested) j.State = individualPause ? "paused" : "queued";
+                if (task.stop.IsCancellationRequested) j.State = task.individualPause ? "paused" : "queued";
                 else {
                     Recovery.Failed(j,e);
                     if(j.History==null)j.History=new List<string>();
                     j.History.Add(DateTime.Now.ToString("g")+" · "+j.Error);
                 }
-            } finally { stop.Dispose(); active = null; stop = null; }
+            } finally { running.Remove(j); task.stop.Dispose(); }
             App.Save(j);
-            if(forgetAfterStop==j) {
-                forgetAfterStop=null;
+            if(task.forgetAfterStop) {
+
                 try { Forget(j); } catch(Exception error) { j.State="paused"; App.Save(j); MessageBox.Show(this,error.Message,"Listeden sil"); }
             }
-            if (closing) { timer.Stop(); Close(); }
+            if (closing && running.Count==0) { timer.Stop(); Close(); }
         }
     }
 }
